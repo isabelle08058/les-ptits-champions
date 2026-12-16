@@ -591,9 +591,11 @@ function renderExtraSections(d) {
     }
 
     if (generatedSection) {
-      const href = generatedSection.id
-        ? "#" + generatedSection.id
-        : null;
+  if (!generatedSection.id) {
+    generatedSection.id = makeCustomId(index);
+  }
+
+  const href = "#" + generatedSection.id;
 
       if (href && !navTargets.has(href)) {
         navItems.push({
