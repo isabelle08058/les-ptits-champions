@@ -312,27 +312,60 @@ function makeExtraContainer() {
   return container;
 }
 
+
+function makeExtraContainer() {
+  let container = document.querySelector("#published-extra");
+
+  if (!container) {
+    container = document.createElement("div");
+    container.id = "published-extra";
+  }
+
+  const main = document.querySelector("main");
+  const hero = document.querySelector("#accueil");
+
+  if (main && hero && container.parentNode !== main) {
+    main.insertBefore(container, hero);
+  } else if (main && !container.parentNode) {
+    main.insertBefore(container, main.firstChild);
+  }
+
+  return container;
+}
+
+
 function renderExtraSections(d) {
   const container = makeExtraContainer();
 
-  /*
-    Correspondance entre les rubriques de l'administration
-    et les sections déjà présentes dans index.html.
-  */
+  const nav = document.querySelector(".nav");
+
   const builtIn = {
-    "Accueil": "#accueil",
-    "Le camp": "#camp",
-    "Les groupes": "#groupes",
-    "Activités": "#activites",
-    "Dates & tarifs": "#dates",
-    "FAQ": "#faq",
-    "Inscription": "#inscription"
+    "accueil": "#accueil",
+    "le camp": "#camp",
+    "les groupes": "#groupes",
+    "groupes": "#groupes",
+    "activités": "#activites",
+    "dates & tarifs": "#dates",
+    "faq": "#faq",
+    "inscription": "#inscription"
   };
 
-  /*
-    Applique le titre et la phrase d'accroche
-    d'une rubrique existante.
-  */
+  const sectionNames = Array.isArray(d.sections) ? d.sections : [];
+
+  const usedNames = new Set();
+  const activeSections = sectionNames.filter(s => {
+    if (!s || !String(s.name || "").trim() || s.enabled === false) {
+      return false;
+    }
+
+    const name = String(s.name).trim().toLowerCase();
+
+    if (usedNames.has(name)) return false;
+
+    usedNames.add(name);
+    return true;
+  });
+
   function applySectionText(section, config) {
     if (!section || !config) return;
 
@@ -357,244 +390,67 @@ function renderExtraSections(d) {
     }
   }
 
-  /*
-    1. Rubriques existantes :
-       on applique les titres/accroches définis
-       dans l'administration.
-  */
-  if (Array.isArray(d.sections)) {
-    d.sections.forEach(config => {
-      if (!config || config.enabled === false) return;
-
-      const selector = builtIn[String(config.name || "").trim()];
-
-      if (selector) {
-        const section = document.querySelector(selector);
-        applySectionText(section, config);
-      }
-    });
+  function appendSection(html) {
+    container.insertAdjacentHTML("beforeend", html);
+    return container.lastElementChild;
   }
 
-  /*
-    2. Rubriques personnalisées :
-       elles sont créées automatiquement sur le site.
-  */
-  let customHtml = "";
-
-  if (Array.isArray(d.sections)) {
-    d.sections
-      .filter(s =>
-        s &&
-        s.enabled !== false &&
-        s.name &&
-        !builtIn[String(s.name).trim()] &&
-        (
-          String(s.title || "").trim() ||
-          String(s.lead || "").trim() ||
-          String(s.content || "").trim()
-        )
-      )
-      .forEach((s, index) => {
-        const id = "rubrique-personnalisee-" + index;
-
-        customHtml += `
-          <section
-            id="${id}"
-            class="section custom-admin-section"
-            data-admin-section="${esc(s.name)}"
-          >
-            <div class="section-heading">
-              <span class="eyebrow">RUBRIQUE</span>
-              <h2>${esc(s.title || s.name)}</h2>
-              ${
-                s.lead
-                  ? `<p>${esc(s.lead)}</p>`
-                  : ""
-              }
-            </div>
-
-            ${
-              s.content
-                ? `
-                  <div
-                    style="
-                      max-width:900px;
-                      margin:0 auto;
-                      white-space:pre-line;
-                      line-height:1.7;
-                    "
-                  >${esc(s.content)}</div>
-                `
-                : ""
-            }
-          </section>
-        `;
-
-        s.__generatedId = id;
-      });
+  function makeCustomId(index) {
+    return "rubrique-personnalisee-" + index;
   }
 
-  /*
-    3. Insérer les nouvelles rubriques
-       avant les autres contenus supplémentaires.
-  */
-  container.innerHTML = customHtml;
+  function renderTeam(config) {
+    if (
+      !(Array.isArray(d.founders) && d.founders.length) &&
+      !(Array.isArray(d.monitors) && d.monitors.length)
+    ) {
+      return null;
+    }
 
-  /*
-    4. Informations importantes
-  */
-  if (d.importantInfo) {
-    container.insertAdjacentHTML("beforeend", `
-      <section class="section">
-        <div class="section-heading">
-          <span class="eyebrow">À SAVOIR</span>
-          <h2>Informations importantes</h2>
-        </div>
+    const people = [
+      ...(Array.isArray(d.founders) ? d.founders : []),
+      ...(Array.isArray(d.monitors) ? d.monitors : [])
+    ];
 
-        <div
-          style="
-            max-width:900px;
-            margin:0 auto;
-            white-space:pre-line;
-            line-height:1.7;
-          "
-        >${esc(d.importantInfo)}</div>
-      </section>
-    `);
-  }
+    const cards = people.map(p => `
+      <article class="card">
+        <h3>${esc(p.name || "")}</h3>
+        <p>${esc(p.role || "")}</p>
+        <p>${esc(p.text || "")}</p>
+      </article>
+    `).join("");
 
-  /*
-    5. Le local
-  */
-  if (d.localAddress || d.localText) {
-    container.insertAdjacentHTML("beforeend", `
-      <section class="section">
-        <div class="section-heading">
-          <span class="eyebrow">LE LOCAL</span>
-          <h2>${esc(d.localAddress || "Notre local")}</h2>
-        </div>
-
-        <div
-          style="
-            max-width:900px;
-            margin:0 auto;
-            white-space:pre-line;
-            line-height:1.7;
-          "
-        >${esc(d.localText || "")}</div>
-      </section>
-    `);
-  }
-
-  /*
-    6. Programmes
-  */
-  if (Array.isArray(d.programs) && d.programs.length) {
-    container.insertAdjacentHTML("beforeend", `
-      <section class="section">
-        <div class="section-heading">
-          <span class="eyebrow">PROGRAMMES</span>
-          <h2>Programmes</h2>
-        </div>
-
-        <div class="cards">
-          ${d.programs.map(p => `
-            <article class="card">
-              <h3>${esc(p.week || "")}</h3>
-              <p>${esc(p.text || "")}</p>
-            </article>
-          `).join("")}
-        </div>
-      </section>
-    `);
-  }
-
-  /*
-    7. Photos
-  */
-  if (Array.isArray(d.photos) && d.photos.length) {
-    container.insertAdjacentHTML("beforeend", `
-      <section class="section">
-        <div class="section-heading">
-          <span class="eyebrow">PHOTOS</span>
-          <h2>Photos</h2>
-        </div>
-
-        <div class="cards">
-          ${d.photos.map(p => `
-            <article class="card">
-              ${
-                p.src
-                  ? `<img src="${esc(p.src)}" alt="${esc(p.caption || "")}" style="width:100%;border-radius:12px;">`
-                  : ""
-              }
-              ${
-                p.caption
-                  ? `<p>${esc(p.caption)}</p>`
-                  : ""
-              }
-            </article>
-          `).join("")}
-        </div>
-      </section>
-    `);
-  }
-
-  /*
-    8. Équipe
-  */
-  if (
-    (Array.isArray(d.founders) && d.founders.length) ||
-    (Array.isArray(d.monitors) && d.monitors.length)
-  ) {
-    container.insertAdjacentHTML("beforeend", `
-      <section class="section">
+    return appendSection(`
+      <section class="section custom-admin-section">
         <div class="section-heading">
           <span class="eyebrow">ÉQUIPE</span>
-          <h2>Notre équipe</h2>
-          <p>Les personnes qui encadrent le camp</p>
-        </div>
-
-        <div class="cards">
+          <h2>${esc(config.title || config.name || "Notre équipe")}</h2>
           ${
-            Array.isArray(d.founders)
-              ? d.founders.map(p => `
-                <article class="card">
-                  <h3>${esc(p.name || "")}</h3>
-                  <p>${esc(p.role || "")}</p>
-                  <p>${esc(p.text || "")}</p>
-                </article>
-              `).join("")
-              : ""
-          }
-
-          ${
-            Array.isArray(d.monitors)
-              ? d.monitors.map(p => `
-                <article class="card">
-                  <h3>${esc(p.name || "")}</h3>
-                  <p>${esc(p.role || "")}</p>
-                  <p>${esc(p.text || "")}</p>
-                </article>
-              `).join("")
-              : ""
+            config.lead
+              ? `<p>${esc(config.lead)}</p>`
+              : `<p>Les personnes qui encadrent le camp</p>`
           }
         </div>
+        <div class="cards">${cards}</div>
+        ${
+          config.content
+            ? `<div style="max-width:900px;margin:0 auto;white-space:pre-line;line-height:1.7;">${esc(config.content)}</div>`
+            : ""
+        }
       </section>
     `);
   }
 
-  /*
-    9. Documents
-  */
-  if (Array.isArray(d.docs) && d.docs.length) {
-    container.insertAdjacentHTML("beforeend", `
-      <section class="section">
+  function renderDocuments(config) {
+    if (!Array.isArray(d.docs) || !d.docs.length) return null;
+
+    return appendSection(`
+      <section class="section custom-admin-section">
         <div class="section-heading">
           <span class="eyebrow">DOCUMENTS</span>
-          <h2>Documents</h2>
+          <h2>${esc(config.title || config.name || "Documents")}</h2>
+          ${config.lead ? `<p>${esc(config.lead)}</p>` : ""}
         </div>
-
         <div class="cards">
           ${d.docs.map(p => `
             <article class="card">
@@ -607,8 +463,213 @@ function renderExtraSections(d) {
             </article>
           `).join("")}
         </div>
+        ${
+          config.content
+            ? `<div style="max-width:900px;margin:0 auto;white-space:pre-line;line-height:1.7;">${esc(config.content)}</div>`
+            : ""
+        }
       </section>
     `);
+  }
+
+  function renderPhotos(config) {
+    if (!Array.isArray(d.photos) || !d.photos.length) return null;
+
+    return appendSection(`
+      <section class="section custom-admin-section">
+        <div class="section-heading">
+          <span class="eyebrow">PHOTOS</span>
+          <h2>${esc(config.title || config.name || "Photos")}</h2>
+          ${config.lead ? `<p>${esc(config.lead)}</p>` : ""}
+        </div>
+        <div class="cards">
+          ${d.photos.map(p => `
+            <article class="card">
+              ${
+                p.src
+                  ? `<img src="${esc(p.src)}" alt="${esc(p.caption || "")}" style="width:100%;border-radius:12px;">`
+                  : ""
+              }
+              ${p.caption ? `<p>${esc(p.caption)}</p>` : ""}
+            </article>
+          `).join("")}
+        </div>
+        ${
+          config.content
+            ? `<div style="max-width:900px;margin:0 auto;white-space:pre-line;line-height:1.7;">${esc(config.content)}</div>`
+            : ""
+        }
+      </section>
+    `);
+  }
+
+  function renderGeneric(config, index) {
+    const id = makeCustomId(index);
+
+    return appendSection(`
+      <section
+        id="${id}"
+        class="section custom-admin-section"
+        data-admin-section="${esc(config.name)}"
+      >
+        <div class="section-heading">
+          <span class="eyebrow">RUBRIQUE</span>
+          <h2>${esc(config.title || config.name)}</h2>
+          ${config.lead ? `<p>${esc(config.lead)}</p>` : ""}
+        </div>
+        ${
+          config.content
+            ? `<div style="max-width:900px;margin:0 auto;white-space:pre-line;line-height:1.7;">${esc(config.content)}</div>`
+            : ""
+        }
+      </section>
+    `);
+  }
+
+  // Masquer les rubriques intégrées avant de les réorganiser.
+  Object.values(builtIn).forEach(selector => {
+    const section = document.querySelector(selector);
+    if (section) section.hidden = true;
+  });
+
+  // Vider le conteneur avant de reconstruire les rubriques.
+  container.innerHTML = "";
+
+  const navItems = [];
+  const navTargets = new Set();
+
+  activeSections.forEach((config, index) => {
+    const name = String(config.name || "").trim();
+    const normalizedName = name.toLowerCase();
+    const selector = builtIn[normalizedName];
+
+    if (selector) {
+      const section = document.querySelector(selector);
+
+      if (!section) return;
+
+      section.hidden = false;
+
+      if (selector !== "#accueil") {
+        applySectionText(section, config);
+      }
+
+      container.appendChild(section);
+
+      if (!navTargets.has(selector)) {
+        navItems.push({
+          label: name,
+          href: selector
+        });
+        navTargets.add(selector);
+      }
+
+      return;
+    }
+
+    let generatedSection = null;
+
+    if (normalizedName === "notre équipe" || normalizedName === "notre equipe") {
+      generatedSection = renderTeam(config);
+    } else if (normalizedName === "documents") {
+      generatedSection = renderDocuments(config);
+    } else if (
+      normalizedName === "souvenirs 2026" ||
+      normalizedName === "photos" ||
+      normalizedName === "souvenirs"
+    ) {
+      generatedSection = renderPhotos(config);
+    } else {
+      const hasContent =
+        String(config.title || "").trim() ||
+        String(config.lead || "").trim() ||
+        String(config.content || "").trim();
+
+      if (hasContent) {
+        generatedSection = renderGeneric(config, index);
+      }
+    }
+
+    if (generatedSection) {
+      const href = generatedSection.id
+        ? "#" + generatedSection.id
+        : null;
+
+      if (href && !navTargets.has(href)) {
+        navItems.push({
+          label: name,
+          href
+        });
+        navTargets.add(href);
+      }
+    }
+  });
+
+  // L'inscription reste accessible même si elle n'est pas
+  // présente dans la liste des rubriques de l'administration.
+  const registration = document.querySelector("#inscription");
+
+  if (registration && !navTargets.has("#inscription")) {
+    registration.hidden = false;
+    navItems.push({
+      label: "Inscription",
+      href: "#inscription"
+    });
+  }
+
+  // Informations complémentaires conservées.
+  if (d.importantInfo) {
+    appendSection(`
+      <section class="section">
+        <div class="section-heading">
+          <span class="eyebrow">À SAVOIR</span>
+          <h2>Informations importantes</h2>
+        </div>
+        <div style="max-width:900px;margin:0 auto;white-space:pre-line;line-height:1.7;">${esc(d.importantInfo)}</div>
+      </section>
+    `);
+  }
+
+  if (d.localAddress || d.localText) {
+    appendSection(`
+      <section class="section">
+        <div class="section-heading">
+          <span class="eyebrow">LE LOCAL</span>
+          <h2>${esc(d.localAddress || "Notre local")}</h2>
+        </div>
+        <div style="max-width:900px;margin:0 auto;white-space:pre-line;line-height:1.7;">${esc(d.localText || "")}</div>
+      </section>
+    `);
+  }
+
+  if (Array.isArray(d.programs) && d.programs.length) {
+    appendSection(`
+      <section class="section">
+        <div class="section-heading">
+          <span class="eyebrow">PROGRAMMES</span>
+          <h2>Programmes</h2>
+        </div>
+        <div class="cards">
+          ${d.programs.map(p => `
+            <article class="card">
+              <h3>${esc(p.week || "")}</h3>
+              <p>${esc(p.text || "")}</p>
+            </article>
+          `).join("")}
+        </div>
+      </section>
+    `);
+  }
+
+  // Mettre à jour les liens du menu dans le même ordre.
+  if (nav) {
+    nav.innerHTML = navItems.map(item => `
+      <a href="${esc(item.href)}">${esc(item.label)}</a>
+    `).join("");
+
+    nav.querySelectorAll("a").forEach(a => {
+      a.addEventListener("click", () => nav.classList.remove("open"));
+    });
   }
 }
 
